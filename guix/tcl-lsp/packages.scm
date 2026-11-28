@@ -149,7 +149,11 @@ the generation it is built for."
                     (format port "exec -a \"$0\" ~s \"$@\"~%" real)))
                 (chmod server #o755)))))))
     (native-inputs (list clang pkg-config tcllib tk))
-    (inputs (cons* bash-minimal nagelfar-full tcl tk tcllib
+    ;; The wrapper's bash is the build's own: a bash-minimal of
+    ;; (gnu packages bash) here would meet that one in the development
+    ;; shell, which takes the inputs of this package, and two variants of
+    ;; bash-minimal make the profile fail.
+    (inputs (cons* nagelfar-full tcl tk tcllib
                    ;; tcl.pc names zlib in Requires.private, which pkg-config
                    ;; must find.
                    zlib
