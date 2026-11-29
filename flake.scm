@@ -95,8 +95,8 @@
               (use-modules (guix build utils))
               (setenv "HOME" (getcwd))
               (setenv "PATH" (string-append #$rust "/bin:"
-                                            #$(file-append rust "cargo") "/bin:"
-                                            #$(file-append rust "tools") "/bin"))
+                                            #$(gexp-input rust "cargo") "/bin:"
+                                            #$(gexp-input rust "tools") "/bin"))
               (copy-recursively #$rust-source "src")
               (for-each make-file-writable (find-files "src"))
               (with-directory-excursion "src"
