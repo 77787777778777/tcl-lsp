@@ -79,7 +79,8 @@
                            (version-prefix version 3) "/tk"
                            version "-src.tar.gz"))
        (sha256
-        (base32 "1zp5lw2c973h7hbhhlj0mbbz4kcrx06w3hsbv2ck0jsxaz9r97xy"))))
+        (base32 "1zp5lw2c973h7hbhhlj0mbbz4kcrx06w3hsbv2ck0jsxaz9r97xy"))
+       (patches (list (local-file "patches/tk-8.6.13-find-library.patch")))))
     (inputs (modify-inputs (package-inputs tk)
               (replace "tcl" tcl-8.6.16)))))
 
@@ -103,7 +104,7 @@
     (version "9.0.4")
     (source
      (origin
-       (inherit (package-source tk))
+       (inherit (package-source tk-8.6.16))
        (uri (string-append "mirror://sourceforge/tcl/Tcl/"
                            (version-prefix version 3) "/tk"
                            version "-src.tar.gz"))
