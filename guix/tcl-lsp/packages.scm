@@ -19,7 +19,9 @@
   #:use-module (gnu packages llvm)
   #:use-module (gnu packages pkg-config)
   #:use-module (gnu packages tcl)
-  #:export (nagelfar-full
+  #:export (tcl-8.6.16
+            tk-8.6.16
+            nagelfar-full
             make-tcl-lsp
             make-emacs-tcl-lsp
             tcl-lsp-shell-variables
@@ -42,6 +44,37 @@
   (if (version>=? (package-version tcl) "9.0")
       "syntaxdb90.tcl"
       "syntaxdb86.tcl"))
+
+;; The Tcl/Tk 8.6 patch release of the Nix flake's nixpkgs.  goonix's tcl and
+;; tk are 8.6.12; the man pages of the two releases differ, and the
+;; committed command database (crates/tcl-analysis/data/tcl86.json) is made
+;; from 8.6.16's, so that one database serves both flakes.
+(define tcl-8.6.16
+  (package
+    (inherit tcl)
+    (version "8.6.16")
+    (source
+     (origin
+       (inherit (package-source tcl))
+       (uri (string-append "mirror://sourceforge/tcl/Tcl/" version
+                           "/tcl" version "-src.tar.gz"))
+       (sha256
+        (base32 "198l5bf0njsy4vv7m1d5mxbngbf7nxck0mgv5qk3riki2yk8zjwi"))))))
+
+(define tk-8.6.16
+  (package
+    (inherit tk)
+    (version "8.6.16")
+    (source
+     (origin
+       (inherit (package-source tk))
+       (uri (string-append "mirror://sourceforge/tcl/Tcl/"
+                           (version-prefix version 3) "/tk"
+                           version "-src.tar.gz"))
+       (sha256
+        (base32 "1zp5lw2c973h7hbhhlj0mbbz4kcrx06w3hsbv2ck0jsxaz9r97xy"))))
+    (inputs (modify-inputs (package-inputs tk)
+              (replace "tcl" tcl-8.6.16)))))
 
 ;; nagelfar finds its syntax databases next to its own script, so the script
 ;; and the databases are installed into one directory, and bin/nagelfar runs
@@ -81,7 +114,7 @@
                             (search-input-file inputs "bin/tclsh")
                             (string-append share "/nagelfar.tcl"))))
                 (chmod bin #o755)))))))
-    (inputs (list bash-minimal tcl))
+    (inputs (list bash-minimal tcl-8.6.16))
     (home-page "https://nagelfar.sourceforge.net/")
     (synopsis "Static syntax checker for Tcl, with its syntax databases")
     (description
@@ -91,7 +124,7 @@ syntax databases beside the script, where it looks for them.")
     (license license:gpl3+)))
 
 (define* (make-tcl-lsp source version
-                       #:key (name "tcl-lsp") (tcl tcl) (tk tk))
+                       #:key (name "tcl-lsp") (tcl tcl-8.6.16) (tk tk-8.6.16))
   "Return the server built from SOURCE, the Cargo workspace, against TCL and
 TK.  build.rs finds Tcl with pkg-config, so the Tcl on PKG_CONFIG_PATH decides
 the generation it is built for."
@@ -201,7 +234,7 @@ tcl-lsp found on exec-path."
 buffers.")
     (license (list license:expat license:asl2.0))))
 
-(define* (tcl-lsp-shell-variables #:key (tcl tcl) (tk tk))
+(define* (tcl-lsp-shell-variables #:key (tcl tcl-8.6.16) (tk tk-8.6.16))
   "Return a package that has nothing but search paths: the variables of the
 Nix development shell, relative to the profile, so that `guix shell' and
 `guix shell --search-paths' both set them."

@@ -112,8 +112,8 @@
               (mkdir #$output)
               (invoke #$(file-append tcl-lsp "/bin/tcl-cmddb")
                       "--version" "8.6"
-                      "--tcl-man" #$(file-append tcl "/share/man/mann")
-                      "--tk-man" #$(file-append tk "/share/man/mann")
+                      "--tcl-man" #$(file-append tcl-8.6.16 "/share/man/mann")
+                      "--tk-man" #$(file-append tk-8.6.16 "/share/man/mann")
                       "--out" (string-append #$output "/tcl86.json"))))))
 
     ;; The committed command database must be what the man pages of the
@@ -165,7 +165,7 @@ is left as it is~%" file))))))
                       #$(file-append nagelfar-full
                                      "/share/nagelfar/syntaxdb86.tcl"))
               (#$run-logged "result.log"
-                            #$(file-append tcl "/bin/tclsh")
+                            #$(file-append tcl-8.6.16 "/bin/tclsh")
                             #$(local-file (self-file in "tests/lsp_smoke.tcl"))
                             #$(file-append tcl-lsp "/bin/tcl-lsp"))
               (let ((log (call-with-input-file "result.log" get-string-all)))
@@ -291,7 +291,7 @@ is left as it is~%" file))))))
                    ;; build of the tree, not what cargo builds in target/:
                    ;; point the editor at target/debug/tcl-lsp while hacking.
                    tcl-lsp
-                   tcl tk tcllib nagelfar-full
+                   tcl-8.6.16 tk-8.6.16 tcllib nagelfar-full
                    (tcl-lsp-shell-variables))))))
       (checks
        (build . ,tcl-lsp)
