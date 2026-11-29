@@ -18,9 +18,16 @@
   #:use-module (gnu packages emacs-xyz)
   #:use-module (gnu packages llvm)
   #:use-module (gnu packages pkg-config)
+  #:use-module (gnu packages python-build)
+  #:use-module (gnu packages python-xyz)
   #:use-module (gnu packages tcl)
+  #:use-module (guix build-system pyproject)
+  #:use-module (guix git-download)
   #:export (tcl-8.6.16
             tk-8.6.16
+            tcl-9.0.4
+            tk-9.0.4
+            tclint
             nagelfar-full
             make-tcl-lsp
             make-emacs-tcl-lsp
@@ -75,6 +82,88 @@
         (base32 "1zp5lw2c973h7hbhhlj0mbbz4kcrx06w3hsbv2ck0jsxaz9r97xy"))))
     (inputs (modify-inputs (package-inputs tk)
               (replace "tcl" tcl-8.6.16)))))
+
+;; Tcl/Tk 9.0, the release of the Nix flake's nixpkgs, for the Tcl 9 build
+;; of the server and its command database.
+(define tcl-9.0.4
+  (package
+    (inherit tcl-8.6.16)
+    (version "9.0.4")
+    (source
+     (origin
+       (inherit (package-source tcl))
+       (uri (string-append "mirror://sourceforge/tcl/Tcl/" version
+                           "/tcl" version "-src.tar.gz"))
+       (sha256
+        (base32 "1p38s7f53kb92hk3mpkfq2hd6hnzf9p2hkadxc9z8ps6szhy69yv"))))))
+
+(define tk-9.0.4
+  (package
+    (inherit tk-8.6.16)
+    (version "9.0.4")
+    (source
+     (origin
+       (inherit (package-source tk))
+       (uri (string-append "mirror://sourceforge/tcl/Tcl/"
+                           (version-prefix version 3) "/tk"
+                           version "-src.tar.gz"))
+       (sha256
+        (base32 "0x74xhb4fr59kinx42fwh8qia06hbj6j7ahd2b25yg5ncx4pli8v"))))
+    (arguments
+     (substitute-keyword-arguments (package-arguments tk)
+       ((#:phases phases)
+        #~(modify-phases #$phases
+            ;; The inherited phase names wish8.6.
+            (replace 'create-wish-symlink
+              (lambda _
+                (symlink (string-append #$output "/bin/wish9.0")
+                         (string-append #$output "/bin/wish"))))))))
+    (inputs (modify-inputs (package-inputs tk)
+              (replace "tcl" tcl-9.0.4)))))
+
+;; tclint and tclfmt, which the server runs for diagnostics and
+;; formatting.  tclint pins exact versions of its dependencies; goonix has
+;; newer ones, so the pins are relaxed.  tclsp, tclint's own language
+;; server, is left out: it needs pygls 1.3 (goonix has 2.0, whose
+;; LanguageServer moved), and the server does not use it.
+(define tclint
+  (package
+    (name "tclint")
+    (version "0.9.0")
+    (source
+     (origin
+       (method git-fetch)
+       (uri (git-reference
+             (url "https://github.com/nmoroze/tclint")
+             (commit (string-append "v" version))))
+       (file-name (git-file-name name version))
+       (sha256
+        (base32 "0xnp2a8iq7mhr18gvbx9qcjdlzlbi4zz2v35bqs6z0bhlv7gzszr"))))
+    (build-system pyproject-build-system)
+    (arguments
+     (list
+      #:tests? #f                       ;they need pytest-lsp
+      #:phases
+      #~(modify-phases %standard-phases
+          (add-after 'unpack 'relax-pins-and-drop-tclsp
+            (lambda _
+              (setenv "SETUPTOOLS_SCM_PRETEND_VERSION" #$version)
+              (substitute* "pyproject.toml"
+                (("\"(ply|pathspec|importlib-metadata|voluptuous)==[^\"]*\""
+                  _ name)
+                 (string-append "\"" name "\""))
+                (("^ *\"pygls==.*$") "")
+                (("^tclsp = .*$") "")))))))
+    (native-inputs (list python-setuptools python-setuptools-scm))
+    (propagated-inputs
+     (list python-importlib-metadata python-pathspec python-ply
+           python-voluptuous))
+    (home-page "https://github.com/nmoroze/tclint")
+    (synopsis "Linter and formatter for Tcl")
+    (description
+     "tclint checks Tcl scripts for style and correctness, and tclfmt
+formats them.")
+    (license license:expat)))
 
 ;; nagelfar finds its syntax databases next to its own script, so the script
 ;; and the databases are installed into one directory, and bin/nagelfar runs
@@ -178,7 +267,9 @@ the generation it is built for."
                         . #$(file-append nagelfar-full "/bin/nagelfar"))
                        ("TCL_LSP_NAGELFAR_DB"
                         . #$(file-append nagelfar-full "/share/nagelfar/"
-                                         (nagelfar-database tcl)))))
+                                         (nagelfar-database tcl)))
+                       ("TCL_LSP_TCLINT" . #$(file-append tclint "/bin/tclint"))
+                       ("TCL_LSP_TCLFMT" . #$(file-append tclint "/bin/tclfmt"))))
                     (format port "exec -a \"$0\" ~s \"$@\"~%" real)))
                 (chmod server #o755)))))))
     (native-inputs (list clang pkg-config tcllib tk))
@@ -270,6 +361,16 @@ Nix development shell, relative to the profile, so that `guix shell' and
        (file-type 'regular)
        (files (list (string-append "share/nagelfar/"
                                    (nagelfar-database tcl)))))
+      (search-path-specification
+       (variable "TCL_LSP_TCLINT")
+       (separator #f)
+       (file-type 'regular)
+       (files '("bin/tclint")))
+      (search-path-specification
+       (variable "TCL_LSP_TCLFMT")
+       (separator #f)
+       (file-type 'regular)
+       (files '("bin/tclfmt")))
       ;; The corpus of the parser tests.
       (search-path-specification
        (variable "TCL_LSP_CORPUS")

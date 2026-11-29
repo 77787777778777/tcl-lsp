@@ -9,8 +9,8 @@
 ;;   guix shell                      the development shell
 ;;   guix run .#regen-cmddb          refresh crates/tcl-analysis/data/tcl86.json
 ;;
-;; goonix has no Tcl/Tk 9.0, tclint, or cargo-watch, so the Tcl 9 variant,
-;; its command database, and tclint's diagnostics are not here.
+;; Tcl/Tk 8.6.16 and 9.0.4 and tclint are packages of guix/tcl-lsp; goonix
+;; has no cargo-watch.
 (flake
  (format 1)
  (description "tcl-lsp, a language server for Tcl and Tk")
@@ -57,6 +57,10 @@
                   "\"$@\" >\"$0\" 2>&1" log command))))
 
     (define tcl-lsp (make-tcl-lsp rust-source version))
+
+    (define tcl-lsp-tcl9
+      (make-tcl-lsp rust-source version #:name "tcl-lsp-tcl9"
+                    #:tcl tcl-9.0.4 #:tk tk-9.0.4))
 
     (define emacs-tcl-lsp
       (make-emacs-tcl-lsp (local-file (self-file in "editors/emacs")
@@ -116,6 +120,19 @@
                       "--tk-man" #$(file-append tk-8.6.16 "/share/man/mann")
                       "--out" (string-append #$output "/tcl86.json"))))))
 
+    (define cmddb90
+      (computed-file "tcl-cmddb-9.0"
+        (with-imported-modules '((guix build utils))
+          #~(begin
+              (use-modules (guix build utils))
+              (setenv "PATH" #$(file-append gzip "/bin"))
+              (mkdir #$output)
+              (invoke #$(file-append tcl-lsp "/bin/tcl-cmddb")
+                      "--version" "9.0"
+                      "--tcl-man" #$(file-append tcl-9.0.4 "/share/man/mann")
+                      "--tk-man" #$(file-append tk-9.0.4 "/share/man/mann")
+                      "--out" (string-append #$output "/tcl90.json"))))))
+
     ;; The committed command database must be what the man pages of the
     ;; pinned Tcl/Tk say.
     (define cmddb-current
@@ -130,6 +147,13 @@
                                          "tcl86.json")))
                 (error "crates/tcl-analysis/data/tcl86.json is stale; \
 run: guix run .#regen-cmddb"))
+              (unless (zero? (system* #$(file-append diffutils "/bin/cmp") "-s"
+                                      #$(file-append cmddb90 "/tcl90.json")
+                                      #$(local-file
+                                         (self-file in "crates/tcl-analysis/data/tcl90.json")
+                                         "tcl90.json")))
+                (error "crates/tcl-analysis/data/tcl90.json is stale; \
+run: guix run .#regen-cmddb"))
               (mkdir #$output)))))
 
     (define regen-cmddb
@@ -141,14 +165,18 @@ run: guix run .#regen-cmddb"))
                      (directory (if (pair? arguments)
                                     (car arguments)
                                     "crates/tcl-analysis/data"))
-                     (file (string-append directory "/tcl86.json")))
+                     (files `((#$(file-append cmddb86 "/tcl86.json")
+                               . ,(string-append directory "/tcl86.json"))
+                              (#$(file-append cmddb90 "/tcl90.json")
+                               . ,(string-append directory "/tcl90.json")))))
                 (mkdir-p directory)
-                (when (file-exists? file)
-                  (delete-file file))
-                (copy-file #$(file-append cmddb86 "/tcl86.json") file)
-                (chmod file #o644)
-                (format #t "refreshed ~a; goonix has no Tcl 9.0, so tcl90.json \
-is left as it is~%" file))))))
+                (for-each (lambda (pair)
+                            (when (file-exists? (cdr pair))
+                              (delete-file (cdr pair)))
+                            (copy-file (car pair) (cdr pair))
+                            (chmod (cdr pair) #o644)
+                            (format #t "refreshed ~a~%" (cdr pair)))
+                          files))))))
 
     ;; Drives the real binary over stdio JSON-RPC, the way an editor does.
     (define e2e
@@ -164,6 +192,8 @@ is left as it is~%" file))))))
               (setenv "TCL_LSP_NAGELFAR_DB"
                       #$(file-append nagelfar-full
                                      "/share/nagelfar/syntaxdb86.tcl"))
+              (setenv "TCL_LSP_TCLINT" #$(file-append tclint "/bin/tclint"))
+              (setenv "TCL_LSP_TCLFMT" #$(file-append tclint "/bin/tclfmt"))
               (#$run-logged "result.log"
                             #$(file-append tcl-8.6.16 "/bin/tclsh")
                             #$(local-file (self-file in "tests/lsp_smoke.tcl"))
@@ -271,7 +301,10 @@ is left as it is~%" file))))))
     `((packages
        (default . ,tcl-lsp)
        (tcl-lsp . ,tcl-lsp)
+       (tcl-lsp-tcl9 . ,tcl-lsp-tcl9)
        (cmddb86 . ,cmddb86)
+       (cmddb90 . ,cmddb90)
+       (tclint . ,tclint)
        (emacs-tcl-lsp . ,emacs-tcl-lsp)
        (nagelfar-full . ,nagelfar-full))
       (apps
@@ -291,10 +324,11 @@ is left as it is~%" file))))))
                    ;; build of the tree, not what cargo builds in target/:
                    ;; point the editor at target/debug/tcl-lsp while hacking.
                    tcl-lsp
-                   tcl-8.6.16 tk-8.6.16 tcllib nagelfar-full
+                   tcl-8.6.16 tk-8.6.16 tcllib nagelfar-full tclint
                    (tcl-lsp-shell-variables))))))
       (checks
        (build . ,tcl-lsp)
+       (build-tcl9 . ,tcl-lsp-tcl9)
        (clippy . ,clippy)
        (fmt . ,fmt)
        (e2e . ,e2e)
