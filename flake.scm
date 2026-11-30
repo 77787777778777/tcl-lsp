@@ -30,6 +30,7 @@
                  (gnu packages compression)
                  (gnu packages emacs)
                  (gnu packages emacs-xyz)
+                 (gnu packages nss)
                  (gnu packages rust)
                  (gnu packages tcl)
                  (tcl-lsp packages))
@@ -325,6 +326,9 @@ run: guix run .#regen-cmddb"))
                    ;; point the editor at target/debug/tcl-lsp while hacking.
                    tcl-lsp
                    tcl-8.6.16 tk-8.6.16 tcllib nagelfar-full tclint
+                   ;; CARGO_HTTP_CAINFO, so that cargo can fetch crates
+                   ;; where the system has no certificates of its own.
+                   nss-certs
                    (tcl-lsp-shell-variables))))))
       (checks
        (build . ,tcl-lsp)
