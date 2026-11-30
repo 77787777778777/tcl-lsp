@@ -102,9 +102,26 @@
     ;; In a parallel make, Tcl 9 configures its bundled packages (thread)
     ;; before unix/tclsh exists, and their configure fails: "cannot find a
     ;; usable native Tcl 9 tclsh".
+    ;; --disable-zipfs as nixpkgs: otherwise the bundled packages' configure
+    ;; looks for a native Tcl 9 tclsh, and the one in the build tree cannot
+    ;; load its libtcl9.0.so yet.
     (arguments
-     (ensure-keyword-arguments (package-arguments tcl-8.6.16)
-                               '(#:parallel-build? #f)))))
+     (ensure-keyword-arguments
+      (substitute-keyword-arguments (package-arguments tcl-8.6.16)
+        ((#:configure-flags flags)
+         `(cons "--disable-zipfs" ,flags))
+        ;; The bundled packages' configure runs the tclsh of the build
+        ;; tree, which finds its libtcl9.0.so only through this.
+        ((#:phases phases)
+         `(modify-phases ,phases
+            (add-before 'build 'let-tclsh-find-libtcl
+              (lambda _
+                (setenv "LD_LIBRARY_PATH" (getcwd)))))))
+      '(#:parallel-build? #f)))
+    ;; Without a zlib of the system, Tcl 9 falls back to the zlib of its
+    ;; compat directory, whose headers its Makefile then does not find
+    ;; ("zlib.h: No such file or directory" in tclEvent.c).
+    (inputs (list zlib))))
 
 (define tk-9.0.4
   (package
@@ -126,9 +143,12 @@
             (replace 'create-wish-symlink
               (lambda _
                 (symlink (string-append #$output "/bin/wish9.0")
-                         (string-append #$output "/bin/wish"))))))))
+                         (string-append #$output "/bin/wish"))))))
+       ((#:configure-flags flags)
+        #~(cons "--disable-zipfs" #$flags))))
     (inputs (modify-inputs (package-inputs tk)
-              (replace "tcl" tcl-9.0.4)))))
+              (replace "tcl" tcl-9.0.4)
+              (prepend zlib)))))
 
 ;; tclint and tclfmt, which the server runs for diagnostics and
 ;; formatting.  tclint pins exact versions of its dependencies; goonix has
