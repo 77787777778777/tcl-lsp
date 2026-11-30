@@ -85,7 +85,9 @@
               (replace "tcl" tcl-8.6.16)))))
 
 ;; Tcl/Tk 9.0, the release of the Nix flake's nixpkgs, for the Tcl 9 build
-;; of the server and its command database.
+;; of the server and its command database.  The hashes are those of the
+;; tarballs on SourceForge (nixpkgs' sha256 values for 9.0.4 are not file
+;; hashes of these tarballs).
 (define tcl-9.0.4
   (package
     (inherit tcl-8.6.16)
@@ -96,7 +98,7 @@
        (uri (string-append "mirror://sourceforge/tcl/Tcl/" version
                            "/tcl" version "-src.tar.gz"))
        (sha256
-        (base32 "1p38s7f53kb92hk3mpkfq2hd6hnzf9p2hkadxc9z8ps6szhy69yv"))))))
+        (base32 "1sjifmzlcfsp69pm83f4gq1ln2jr6igyca823rfac0mw629d9bnh"))))))
 
 (define tk-9.0.4
   (package
@@ -109,7 +111,7 @@
                            (version-prefix version 3) "/tk"
                            version "-src.tar.gz"))
        (sha256
-        (base32 "0x74xhb4fr59kinx42fwh8qia06hbj6j7ahd2b25yg5ncx4pli8v"))))
+        (base32 "1d6v069rhz45ax9ngh8r5d6ldiq37l7byv97jp6bbf3yj794d8fp"))))
     (arguments
      (substitute-keyword-arguments (package-arguments tk)
        ((#:phases phases)
