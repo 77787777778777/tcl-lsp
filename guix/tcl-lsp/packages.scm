@@ -98,7 +98,13 @@
        (uri (string-append "mirror://sourceforge/tcl/Tcl/" version
                            "/tcl" version "-src.tar.gz"))
        (sha256
-        (base32 "1sjifmzlcfsp69pm83f4gq1ln2jr6igyca823rfac0mw629d9bnh"))))))
+        (base32 "1sjifmzlcfsp69pm83f4gq1ln2jr6igyca823rfac0mw629d9bnh"))))
+    ;; In a parallel make, Tcl 9 configures its bundled packages (thread)
+    ;; before unix/tclsh exists, and their configure fails: "cannot find a
+    ;; usable native Tcl 9 tclsh".
+    (arguments
+     (ensure-keyword-arguments (package-arguments tcl-8.6.16)
+                               '(#:parallel-build? #f)))))
 
 (define tk-9.0.4
   (package
